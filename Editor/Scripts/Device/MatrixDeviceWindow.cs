@@ -1,5 +1,6 @@
 #nullable enable
 using System;
+using System.IO;
 using System.Net.Http;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
@@ -91,7 +92,7 @@ namespace Feeder.MCP.Editor.Device
 
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("2. Build", EditorStyles.boldLabel);
-            var development = EditorGUILayout.ToggleLeft("Development Build (Profiler over Wi-Fi)", EditorPrefs.GetBool(DevelopmentKey, false));
+            var development = EditorGUILayout.ToggleLeft("Development Build (Profiler over Wi-Fi)", EditorPrefs.GetBool(DevelopmentKey, true));
             EditorPrefs.SetBool(DevelopmentKey, development);
             using (new EditorGUI.DisabledScope(!lan || BuildPipeline.isBuildingPlayer))
                 if (GUILayout.Button("Build Android", GUILayout.Height(28)))
@@ -127,7 +128,7 @@ namespace Feeder.MCP.Editor.Device
             EditorGUILayout.Space();
             EditorGUILayout.LabelField("4. Phone", EditorStyles.boldLabel);
             EditorGUILayout.LabelField("Player link: " + _phone);
-            EditorGUILayout.LabelField("Then ask the agent: playtest action=run flow=<name> device=true", EditorStyles.wordWrappedMiniLabel);
+            EditorGUILayout.LabelField("Then ask the agent: playtest action=run flow=<name> device=true (skill matrix-phone)", EditorStyles.wordWrappedMiniLabel);
             EditorGUILayout.EndScrollView();
         }
 
@@ -146,18 +147,36 @@ namespace Feeder.MCP.Editor.Device
             GUI.DrawTexture(rect, _qr, ScaleMode.ScaleToFit, false);
         }
 
-        // one pixel per module plus a 4-module quiet zone; point filtering keeps the edges sharp
-        static Texture2D Render(bool[,] modules)
+        // the install QR as a PNG next to the APK, for an agent to hand to the person; the window shows the same code
+        internal static string SaveQr()
+        {
+            const int Scale = 10;
+            var texture = Render(QrCode.Encode(MatrixDeviceSettings.PageUrl), Scale);
+            try
+            {
+                Directory.CreateDirectory(MatrixDeviceSettings.Folder);
+                var path = Path.Combine(MatrixDeviceSettings.Folder, "install-qr.png");
+                File.WriteAllBytes(path, texture.EncodeToPNG());
+                return path;
+            }
+            finally
+            {
+                DestroyImmediate(texture);
+            }
+        }
+
+        // 'scale' pixels per module plus a 4-module quiet zone; point filtering keeps the edges sharp
+        static Texture2D Render(bool[,] modules, int scale = 1)
         {
             const int Quiet = 4;
             var size = modules.GetLength(0);
-            var side = size + Quiet * 2;
+            var side = (size + Quiet * 2) * scale;
             var texture = new Texture2D(side, side, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, hideFlags = HideFlags.HideAndDontSave };
             var pixels = new Color32[side * side];
             for (var y = 0; y < side; y++)
                 for (var x = 0; x < side; x++)
                 {
-                    int my = y - Quiet, mx = x - Quiet;
+                    int my = y / scale - Quiet, mx = x / scale - Quiet;
                     var dark = my >= 0 && mx >= 0 && my < size && mx < size && modules[my, mx];
                     // texture rows go bottom-up
                     pixels[(side - 1 - y) * side + x] = dark ? new Color32(0, 0, 0, 255) : new Color32(255, 255, 255, 255);

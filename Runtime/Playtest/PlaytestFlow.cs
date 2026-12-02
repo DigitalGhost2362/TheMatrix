@@ -195,6 +195,24 @@ namespace Feeder.MCP.Editor.Playtest
             {
                 case "click":
                     return Click(step, now, waited);
+                case "click-if":
+                {
+                    // a screen that only some runs show (first start, a daily popup): click it when it comes, else go on
+                    if (_phase == Phase.Seek)
+                    {
+                        var go = PlaytestScene.Find(step.Args[0]);
+                        var blocker = go == null ? "not found" : PlaytestScene.Blocker(go, out _, out _);
+                        if (blocker != null)
+                        {
+                            if (waited <= Timeout(step, 1))
+                                return false;
+                            _rows[_index].Result = "absent";
+                            _rows[_index].Note = "not shown, skipped: " + blocker;
+                            return true;
+                        }
+                    }
+                    return Click(step, now, waited);
+                }
                 case "expect-active":
                 case "expect-inactive":
                 {
@@ -211,6 +229,9 @@ namespace Feeder.MCP.Editor.Playtest
                 {
                     var go = PlaytestScene.Find(step.Args[0]);
                     var why = go == null ? "not found" : PlaytestScene.Hidden(go);
+                    // a panel under a popup is not shown to the player, but it is not hidden either
+                    if (why == null && step.Verb == "expect-visible")
+                        why = PlaytestScene.CoveredBy(go!);
                     if ((why == null) == (step.Verb == "expect-visible"))
                         return true;
                     if (waited > Timeout(step, 1))

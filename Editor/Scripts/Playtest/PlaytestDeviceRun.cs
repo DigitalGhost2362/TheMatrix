@@ -19,6 +19,7 @@ namespace Feeder.MCP.Editor.Playtest
         const string DeviceTool = "playtest-device";
         const int PollMs = 500;
         static readonly TimeSpan GiveUp = TimeSpan.FromMinutes(20);
+        static readonly TimeSpan LinkWait = TimeSpan.FromSeconds(30);
 
         static CancellationTokenSource? _life;
         static string _progress = string.Empty;
@@ -85,6 +86,9 @@ namespace Feeder.MCP.Editor.Playtest
             var passed = false;
             try
             {
+                // right after an install or a restart the app needs a few seconds to link
+                if (!await Device.DeviceLink.WaitLinkedAsync(LinkWait, ct))
+                    throw new InvalidOperationException($"No player is linked to the matrix after {LinkWait.TotalSeconds:0} s.");
                 _progress = await CallAsync(start, ct);
                 var deadline = DateTime.UtcNow + GiveUp;
                 while (true)
@@ -114,7 +118,7 @@ namespace Feeder.MCP.Editor.Playtest
             }
             catch (Exception e)
             {
-                report = $"Playtest on the device failed: {(e is OperationCanceledException ? "cancelled" : e.Message)}\n" +
+                report = $"Playtest on the device failed: {(e is OperationCanceledException ? "cancelled" : Tool_Device.Explain(e.Message))}\n" +
                          "Check that the app runs on the phone and Matrix Device shows the player as linked.";
             }
             finally

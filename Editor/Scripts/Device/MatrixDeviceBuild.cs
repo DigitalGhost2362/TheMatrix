@@ -11,18 +11,28 @@ using UnityEngine;
 
 namespace Feeder.MCP.Editor.Device
 {
-    // a build with MATRIX_DEVICE: the link config travels in a Resources file that exists only for the build, and the
-    // linker keeps the Matrix and game assemblies whole so the player link and 'call' / 'wait-until' work under IL2CPP
-    internal sealed class MatrixDeviceBuild : IDisposable, IUnityLinkerProcessor
+    /// <summary>
+    /// A build with MATRIX_DEVICE: the link config travels in a Resources file that exists only for the build, the linker
+    /// keeps the Matrix and game assemblies whole so the player link and 'call' / 'wait-until' work under IL2CPP, and
+    /// consent screens a device test cannot tap are off for this build only.
+    /// </summary>
+    public sealed class MatrixDeviceBuild : IDisposable, IUnityLinkerProcessor
     {
         public const string Define = "MATRIX_DEVICE";
         const string TempFolder = "Assets/_MxDeviceBuild";
 
         static bool _active;
+        IDisposable? _consent;
+
+        /// <summary>
+        /// True while Matrix builds a device build. A project's own build step (IPreprocessBuildWithReport...) reads it to
+        /// change something for device tests only; game code uses <c>#if MATRIX_DEVICE</c> instead.
+        /// </summary>
+        public static bool IsBuilding => _active;
 
         public int callbackOrder => 0;
 
-        public static IDisposable Prepare(ref BuildPlayerOptions options)
+        internal static IDisposable Prepare(ref BuildPlayerOptions options)
         {
             var resources = TempFolder + "/Resources";
             Directory.CreateDirectory(resources);
@@ -31,12 +41,13 @@ namespace Feeder.MCP.Editor.Device
             AssetDatabase.ImportAsset(config, ImportAssetOptions.ForceSynchronousImport);
             options.extraScriptingDefines = (options.extraScriptingDefines ?? Array.Empty<string>()).Append(Define).Distinct().ToArray();
             _active = true;
-            return new MatrixDeviceBuild();
+            return new MatrixDeviceBuild { _consent = DeviceBuildConsent.Off() };
         }
 
         public void Dispose()
         {
             _active = false;
+            _consent?.Dispose();
             AssetDatabase.DeleteAsset(TempFolder);
         }
 

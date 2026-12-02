@@ -27,6 +27,31 @@ All notable changes to this package are documented here.
   and FPS) and `profile seconds=N`, which records a Unity Profiler capture on the phone (Development Build), copies it
   to `Docs/Playtest_Runs/<stamp>-profile-device/profile.raw`, opens it in the Profiler window and answers with frame
   times, the heaviest main thread markers and the top GC allocators.
+- `matrix-phone` skill, written into every project: setup, the install QR, the two-install rule (install 1
+  reproduces, install 2 confirms), ads and consent in device builds, `#if MATRIX_DEVICE` for phone-only game code,
+  and never developer options, USB or wireless debugging or adb. `matrix-playmode` now points to it.
+- `device` actions: `setup` (LAN on, `device`, `build-start`, `build-status` and `playtest` on, the install QR
+  saved as `Builds/MatrixDevice/install-qr.png`, the Matrix Device window opened), `lan-off`, `logs`, `stats`,
+  `restart` (cold restart of the app, answers once it linked again), `ads on=true|false` and `inspect path=...
+  globals=...` (one object: active, shown or covered, its components, renderers with visibility and shader support,
+  and shader globals). The tool sits in a new Device group of the Skills window, off by default.
+- Phone tool `device-app` (restart, ads, inspect), in the `Feeder.MCP.Device` assembly that compiles only with
+  `MATRIX_DEVICE` or in the Editor.
+- `MatrixDevice.AdsSwitch`: the project registers its ads on/off once; a device build starts with ads off and keeps
+  the choice of `device action=ads` across restarts. `call MatrixDevice.Ads false` does the same from a flow.
+- `MatrixDeviceBuild.IsBuilding` for a project's own build step. A device build turns the AppLovin MAX terms and
+  privacy flow off for that build only and puts the project setting back after, even when the build fails.
+- Flow step `click-if <path> [timeout]`: clicks a screen when it comes, else goes on (first start, daily popups).
+
+### Changed
+
+- `build-start device=true` makes a Development Build unless `development=false`, and says how long the last build of
+  the same kind took. A successful device build opens the Matrix Device window with the QR.
+- `expect-visible` also fails when other UI lies over the object's center (`covered by <path>`).
+- `playtest device=true` waits up to 30 s for the phone to link (after an install or a restart). A tool that finds no
+  phone says an Android screen (an ad, a consent dialog) may cover the app.
+- A phone tool called with an argument it does not take is refused with the names it takes, instead of using defaults.
+- `device action=stats` drops the frames of a pause (an ad, an install, the home screen) instead of counting them.
 
 ## [2.0.0] - 2026-11-25
 

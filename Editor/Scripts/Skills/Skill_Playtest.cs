@@ -178,7 +178,8 @@ What it proves, in one line.
 | Verb | Does |
 |---|---|
 | `click <path or ""label""> [timeout]` | waits until shown, interactable and not covered, moves the cursor, clicks (enter, down, up, click) |
-| `expect-visible <path> [timeout]` / `expect-hidden` | shown = active, every Canvas above it on, alpha above 0; fails on timeout |
+| `click-if <path or ""label""> [timeout]` | like `click` when the target comes within the timeout, else `absent` and the flow goes on: screens only some runs show (first start, a daily popup) |
+| `expect-visible <path> [timeout]` / `expect-hidden` | shown = active, every Canvas above it on, alpha above 0, and no other UI over its center (`covered by <path>`); fails on timeout |
 | `expect-active <path> [timeout]` / `expect-inactive` | GameObject active state only |
 | `wait <seconds>` | real time |
 | `wait-until <Type.Member> <value> [timeout]` | until a static field, property or parameterless method reads `<value>` (invariant text, any case); fails with `still <value>` on timeout |
@@ -232,22 +233,8 @@ changed in Playtest.md; the contact sheet shown inline; the report path. Release
 
 ## On a phone (Matrix Device)
 
-The same flow runs on an Android phone with `device=true`; the Editor does not enter play mode.
-
-1. `device action=status`: LAN on, an APK, and `Phone: linked`. LAN off or no APK: ask the user to tick **LAN on**
-   in Tools > Feeder > Matrix Bridge > Device, then `build-start device=true` (add `development=true` when you will
-   profile). Installing is the user's step: they scan the QR in that window, tap **Download APK**, then **Install**,
-   and open the app.
-2. `playtest action=run flow=<name> device=true`: same step table and contact sheet, shots taken on the phone,
-   console errors of the phone fail the run, saves are not restored (`## Side effects` says so).
-3. While it is linked the phone serves its own tools (call them directly, or through `tool-call` when your list
-   does not show them yet): `device-logs` (its console; pass `nextCursor` back as `afterCursor`, `types=Error,Exception`
-   for errors only), `device-profiler action=stats` (FPS, frame percentiles, hitches, draw calls, memory),
-   `runtime-scene-info`.
-4. `device action=profile seconds=5` (Development Build): a Unity Profiler capture from the phone, opened in the
-   Profiler window, answered with frame times and the heaviest main thread markers.
-
-`No player is linked`: the app is closed or in the background, or the phone left the Wi-Fi; ask the user to open it.
+The same flow runs on an Android phone over Wi-Fi with `device=true`; the Editor does not enter play mode. Setup,
+the install QR, ads, consent, restarts and the two-install rule are in skill `matrix-phone`: open it first.
 
 ## Faster play mode
 

@@ -37,6 +37,7 @@ namespace Feeder.MCP.Editor.Tests
         [TestCase("Console / Get Logs", "Editor", "Console / Get Logs")]
         [TestCase("Package Manager / Add", "Packages", "Package Manager / Add")]
         [TestCase("Profiler / Capture Frame", "Profiler", "Capture Frame")]
+        [TestCase("Device / Phone", "Device", "Phone")]
         [TestCase("Tool / List", "Matrix", "Tool / List")]
         [TestCase("Skill (Tool) / Create", "Matrix", "Skill (Tool) / Create")]
         [TestCase("Ping", "Matrix", "Ping")]

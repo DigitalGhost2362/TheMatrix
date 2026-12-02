@@ -109,6 +109,7 @@ namespace Feeder.MCP.Editor.UI
             new SkillGroup("Rendering", "RN", "Lighting, Volumes and render pipeline."),
             new SkillGroup("Animation", "AN", "Create clips, curves and animator controllers."),
             new SkillGroup("Build", "BD", "Build the player as a background job."),
+            new SkillGroup("Device", "DV", "Test on an Android phone over Wi-Fi: logs, FPS, restart, ads."),
             new SkillGroup("Matrix", "MX", "Let agents manage their own skills."),
         };
 
@@ -135,6 +136,7 @@ namespace Feeder.MCP.Editor.UI
             ["UI Toolkit"] = ("Vision", 0),
             ["Animation"] = ("Animation", 1),
             ["Build"] = ("Build", 1),
+            ["Device"] = ("Device", 1),
             ["Settings"] = ("Editor", 0),
             ["ScriptableObject"] = ("Assets", 0),
             ["Physics"] = ("GameObjects", 0),

@@ -24,9 +24,50 @@ namespace Feeder.MCP.Device
         }
 
         static Config? _config;
+        static Action<bool>? _adsSwitch;
+
+        const string AdsKey = "Feeder.Matrix.Device.Ads";
 
         public static string Address => _config == null ? string.Empty : _config.host + ":" + _config.port;
         public static string Host => _config?.host ?? string.Empty;
+
+        /// <summary>
+        /// The project's ads on/off, registered from a file under <c>#if MATRIX_DEVICE</c> as early as the ads code allows,
+        /// for example <c>MatrixDevice.AdsSwitch = on =&gt; AdsOff.Set(!on);</c>. It is called at once with <see cref="AdsOn"/>,
+        /// so a device build starts with ads off unless a test turned them on.
+        /// </summary>
+        public static Action<bool>? AdsSwitch
+        {
+            get => _adsSwitch;
+            set
+            {
+                _adsSwitch = value;
+                value?.Invoke(AdsOn);
+            }
+        }
+
+        /// <summary>Whether the project's ads run in this device build; kept across restarts, off by default.</summary>
+        public static bool AdsOn
+        {
+            get => PlayerPrefs.GetInt(AdsKey, 0) == 1;
+            set
+            {
+                PlayerPrefs.SetInt(AdsKey, value ? 1 : 0);
+                PlayerPrefs.Save();
+                _adsSwitch?.Invoke(value);
+            }
+        }
+
+        /// <summary>For a flow step: <c>call MatrixDevice.Ads false</c>.</summary>
+        public static string Ads(bool on)
+        {
+            AdsOn = on;
+            return AdsReport();
+        }
+
+        internal static string AdsReport() => _adsSwitch == null
+            ? $"ads {(AdsOn ? "on" : "off")} (kept for the next start), but no ads switch is registered: set MatrixDevice.AdsSwitch in a file under #if MATRIX_DEVICE (skill matrix-phone)"
+            : $"ads {(AdsOn ? "on" : "off")}; a running ad is not closed, restart the app to start clean";
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void AutoConnect()

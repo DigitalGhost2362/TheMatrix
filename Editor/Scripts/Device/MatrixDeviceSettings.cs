@@ -55,9 +55,17 @@ namespace Feeder.MCP.Editor.Device
         public static void SetLan(bool enabled)
         {
             if (enabled)
-                EditorPrefs.SetString(Key("Token"), NewToken());
-            EditorPrefs.SetBool(Key("Lan"), enabled);
+                TurnLanOn();
+            else
+                EditorPrefs.SetBool(Key("Lan"), false);
             RestartServer();
+        }
+
+        // the new token and the flag only; the caller restarts the server once its own answer is out
+        public static void TurnLanOn()
+        {
+            EditorPrefs.SetString(Key("Token"), NewToken());
+            EditorPrefs.SetBool(Key("Lan"), true);
         }
 
         public static void RestartServer()

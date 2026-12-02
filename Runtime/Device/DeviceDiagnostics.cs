@@ -362,11 +362,35 @@ namespace Feeder.MCP.Device
 
             void Awake() => Instance = this;
 
+            bool _resumed;
+
             void Update()
             {
                 _time = Time.realtimeSinceStartup;
+                // the first frame after a pause spans the pause
+                if (_resumed)
+                {
+                    _resumed = false;
+                    return;
+                }
                 FrameMs[_frameCount % FrameCapacity] = Time.unscaledDeltaTime * 1000f;
                 _frameCount++;
+            }
+
+            // an ad, an install or the home screen pauses the app; the paused time is not a frame of the game
+            void OnApplicationPause(bool paused)
+            {
+                if (paused)
+                {
+                    if (!Application.isEditor)
+                        Debug.Log("[Matrix device] app paused: another Android screen is in front (an ad, a dialog, the home screen)");
+                    return;
+                }
+                _frameCount = 0;
+                _resumed = true;
+                foreach (var (_, _, recorder) in Recorders)
+                    if (recorder.Valid)
+                        recorder.Reset();
             }
         }
     }

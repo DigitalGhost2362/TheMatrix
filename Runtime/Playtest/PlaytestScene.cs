@@ -333,6 +333,34 @@ namespace Feeder.MCP.Editor.Playtest
         static GameObject Handler(GameObject go) => ExecuteEvents.GetEventHandler<IPointerClickHandler>(go) ?? go;
 #endif
 
+        // "covered by <path>" when the raycast at the object's center first hits something outside it, though the object
+        // itself is hit further down; null when it is on top, off screen or not a raycast target (nothing to compare)
+        public static string? CoveredBy(GameObject go)
+        {
+#if MATRIX_UGUI
+            if (!(go.transform is RectTransform rect))
+                return null;
+            var canvas = go.GetComponentInParent<Canvas>();
+            var eventSystem = EventSystem.current;
+            if (canvas == null || eventSystem == null)
+                return null;
+            var camera = canvas.renderMode == RenderMode.ScreenSpaceOverlay ? null : canvas.worldCamera;
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            var center = (RectTransformUtility.WorldToScreenPoint(camera, corners[0]) + RectTransformUtility.WorldToScreenPoint(camera, corners[2])) / 2f;
+            if (center.x < 0 || center.y < 0 || center.x > Screen.width || center.y > Screen.height)
+                return null;
+            _hits.Clear();
+            eventSystem.RaycastAll(new PointerEventData(eventSystem) { position = center }, _hits);
+            var own = _hits.FindIndex(h => h.gameObject != null && h.gameObject.transform.IsChildOf(go.transform));
+            if (own <= 0)
+                return null;
+            return "covered by " + PathOf(_hits[0].gameObject);
+#else
+            return null;
+#endif
+        }
+
         public static void Click(GameObject go, Vector2 screen)
         {
 #if MATRIX_UGUI

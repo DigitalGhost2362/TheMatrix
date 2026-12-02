@@ -90,6 +90,12 @@ namespace Feeder.MCP.Player
                     arguments[pair.Key] = pair.Value;
 
             var parameters = entry.Method.GetParameters();
+            // a misspelled argument would fall back to its default without a word
+            var unknown = arguments.Keys.Where(key => parameters.All(p => !string.Equals(p.Name, key, StringComparison.OrdinalIgnoreCase))).ToList();
+            if (unknown.Count > 0)
+                throw new ToolException("FMP_TOOL_FAILED",
+                    $"Unknown argument{(unknown.Count > 1 ? "s" : string.Empty)} {string.Join(", ", unknown.Select(u => "'" + u + "'"))}; " +
+                    $"'{toolName}' takes {(parameters.Length == 0 ? "no arguments" : string.Join(", ", parameters.Select(p => p.Name)))}.");
             var values = new object?[parameters.Length];
             for (var i = 0; i < parameters.Length; i++)
                 values[i] = Bind(parameters[i], arguments);

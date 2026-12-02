@@ -29,5 +29,27 @@ namespace Feeder.MCP.Editor.Device
                 throw new InvalidOperationException(text);
             return text;
         }
+
+        // true once the phone answers; a restart, an install or an ad in front keeps it away for a while
+        public static async Task<bool> WaitLinkedAsync(TimeSpan timeout, CancellationToken ct)
+        {
+            var deadline = DateTime.UtcNow + timeout;
+            while (true)
+            {
+                try
+                {
+                    await CallAsync("runtime-ping", "{}", ct);
+                    return true;
+                }
+                catch (Exception) when (!ct.IsCancellationRequested && DateTime.UtcNow < deadline)
+                {
+                    await Task.Delay(TimeSpan.FromSeconds(2), ct);
+                }
+                catch (Exception) when (!ct.IsCancellationRequested)
+                {
+                    return false;
+                }
+            }
+        }
     }
 }

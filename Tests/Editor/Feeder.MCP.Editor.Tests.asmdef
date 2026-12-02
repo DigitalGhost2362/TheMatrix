@@ -12,7 +12,8 @@
         "Feeder.Rx",
         "Feeder.Fmp",
         "Feeder.MCP.Player",
-        "Feeder.MCP.Playtest"
+        "Feeder.MCP.Playtest",
+        "Feeder.MCP.Device"
     ],
     "includePlatforms": [
         "Editor"

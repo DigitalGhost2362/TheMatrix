@@ -33,6 +33,7 @@ namespace Feeder.MCP.Editor.Playtest
         static readonly Dictionary<string, (int min, int max)> Verbs = new Dictionary<string, (int, int)>
         {
             ["click"] = (1, 2),
+            ["click-if"] = (1, 2),
             ["expect-active"] = (1, 2),
             ["expect-inactive"] = (1, 2),
             ["expect-visible"] = (1, 2),

@@ -40,8 +40,8 @@ namespace Feeder.MCP.Editor.API
             string? outputPath = null,
             [Description("A BuildTarget name (StandaloneWindows64, StandaloneOSX, StandaloneLinux64, Android, iOS, WebGL...). Default: the active build target.")]
             string? target = null,
-            [Description("Development build. Default: false")]
-            bool development = false,
+            [Description("Development build. Default: false, true for a device build (its flows 'call' test code and it records Profiler captures).")]
+            bool? development = null,
             [Description("Matrix device build for 'playtest device=true': defines MATRIX_DEVICE and links back to this Editor over the LAN. " +
                 "Default target Android, default output Builds/MatrixDevice/; needs LAN on in Matrix Device.")]
             bool device = false
@@ -62,6 +62,8 @@ namespace Feeder.MCP.Editor.API
                         return $"[build_running retry_after_ms={BuildJobStore.RetryAfterMs}] Build job {current.jobId} is still {current.state}.";
                     BuildJobStore.Complete(current, BuildJobStore.Interrupted, "Replaced by a new build; this one never reported back.");
                 }
+                // how long the same kind of build took last time, so nobody has to guess
+                var lastSeconds = current != null && current.device == device && current.state == BuildJobStore.Succeeded ? current.durationSec : 0;
 
                 if (device && !Device.MatrixDeviceSettings.LanEnabled)
                     return "[lan_off] A device build links over the LAN: turn LAN on in Tools > Feeder > Matrix Bridge > Device first (the server restarts).";
@@ -75,7 +77,7 @@ namespace Feeder.MCP.Editor.API
                     scenes,
                     outputPath,
                     target,
-                    development,
+                    development ?? device,
                     root,
                     EditorUserBuildSettings.activeBuildTarget,
                     path => File.Exists(Path.Combine(root, path)) && !string.IsNullOrEmpty(AssetDatabase.AssetPathToGUID(path)),
@@ -90,7 +92,9 @@ namespace Feeder.MCP.Editor.API
                 var jobId = record.jobId;
                 BuildJobRunner.Schedule(jobId, plan);
                 return BuildStatusFormat.Format(record, null, DateTime.UtcNow.Ticks) +
-                       "\nThe build starts in a moment and blocks the Editor until it ends: poll 'build-status'.";
+                       "\nThe build starts in a moment and blocks the Editor until it ends: poll 'build-status' at its retry_after_ms (no shell loop)." +
+                       (lastSeconds > 0 ? $"\nThe last {(device ? "device " : string.Empty)}build took {lastSeconds:0} s." : string.Empty) +
+                       (device ? "\nWhen it succeeds the Matrix Device window opens with the install QR." : string.Empty);
             });
         }
 
@@ -246,6 +250,13 @@ namespace Feeder.MCP.Editor.API
                 _ => record.cancelRequested ? BuildJobStore.Cancelled : BuildJobStore.Failed,
             };
             BuildJobStore.Complete(record, state, state == BuildJobStore.Succeeded ? string.Empty : $"Build {summary.result}.");
+            // the person installs next: the QR is in that window
+            if (record.device && state == BuildJobStore.Succeeded)
+                Activity.EditorEvents.NextTick(() =>
+                {
+                    Device.MatrixDeviceWindow.SaveQr();
+                    Device.MatrixDeviceWindow.ShowWindow();
+                });
         }
     }
 
