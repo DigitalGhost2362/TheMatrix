@@ -27,6 +27,26 @@ namespace Feeder.MCP.Player
         static MatrixPlayerTools? _tools;
         static GameObject? _pump;
         static volatile bool _connected;
+        // the pump stamps every frame; a call that waits on a game that runs no frame answers with why instead of timing out
+        static long _lastFrameTicks = DateTime.UtcNow.Ticks;
+        static volatile bool _paused;
+        static volatile bool _focused = true;
+        static readonly TimeSpan StallLimit = TimeSpan.FromSeconds(5);
+        static long _received;
+        static long _answered;
+        static long _unsent;
+
+        /// <summary>One line on the link and the main thread, readable from any thread (a watchdog writes it to a file).</summary>
+        public static string LinkState
+        {
+            get
+            {
+                var frameAge = TimeSpan.FromTicks(DateTime.UtcNow.Ticks - Interlocked.Read(ref _lastFrameTicks)).TotalSeconds;
+                return $"linked {(_connected ? "yes" : "no")}, last frame {frameAge:0.0} s ago, paused {(_paused ? "yes" : "no")}, " +
+                       $"focused {(_focused ? "yes" : "no")}, calls received {Interlocked.Read(ref _received)}, answered {Interlocked.Read(ref _answered)}, " +
+                       $"unsent {Interlocked.Read(ref _unsent)}, queued {MainThread.Count}";
+            }
+        }
 
         /// <summary>True while the player is registered with the matrix.</summary>
         public static bool IsConnected => _connected;
@@ -111,6 +131,7 @@ namespace Feeder.MCP.Player
 
         static void EnsurePump()
         {
+            Interlocked.Exchange(ref _lastFrameTicks, DateTime.UtcNow.Ticks);
             _pump = new GameObject("Matrix Player Link") { hideFlags = HideFlags.HideAndDontSave };
             UnityEngine.Object.DontDestroyOnLoad(_pump);
             _pump.AddComponent<MatrixPlayerPump>();
@@ -118,6 +139,7 @@ namespace Feeder.MCP.Player
 
         internal static void Drain()
         {
+            Interlocked.Exchange(ref _lastFrameTicks, DateTime.UtcNow.Ticks);
             while (MainThread.TryDequeue(out var work))
                 work();
         }
@@ -193,6 +215,7 @@ namespace Feeder.MCP.Player
 
         static async Task InvokeAsync(FmpConnection connection, MatrixPlayerTools tools, PlayerToolInvoke invoke)
         {
+            Interlocked.Increment(ref _received);
             var done = new TaskCompletionSource<byte[]>(TaskCreationOptions.RunContinuationsAsynchronously);
             MainThread.Enqueue(() =>
             {
@@ -203,7 +226,7 @@ namespace Feeder.MCP.Player
             var result = new PlayerToolResult { OperationId = invoke.OperationId };
             try
             {
-                result.ContentJsonUtf8 = await done.Task.ConfigureAwait(false);
+                result.ContentJsonUtf8 = await AwaitFrame(done.Task).ConfigureAwait(false);
                 result.Success = true;
             }
             catch (Exception e)
@@ -211,7 +234,43 @@ namespace Feeder.MCP.Player
                 var code = e is ToolException known ? known.Code : "FMP_TOOL_FAILED";
                 result.Error = new PlayerError { Code = code, Message = e.Message };
             }
-            await connection.SendAsync("CompleteTool", PlayerJson.Arguments(result)).ConfigureAwait(false);
+            try
+            {
+                await connection.SendAsync("CompleteTool", PlayerJson.Arguments(result)).ConfigureAwait(false);
+                Interlocked.Increment(ref _answered);
+            }
+            catch (Exception e)
+            {
+                Interlocked.Increment(ref _unsent);
+                Debug.LogWarning(Tag + "could not send the answer of " + invoke.ToolName + ": " + e.Message);
+            }
+        }
+
+        // the work stays queued and runs once frames resume; its late answer is dropped by the matrix
+        static async Task<byte[]> AwaitFrame(Task<byte[]> work)
+        {
+            while (true)
+            {
+                if (await Task.WhenAny(work, Task.Delay(1000)).ConfigureAwait(false) == work)
+                    return await work.ConfigureAwait(false);
+                var idle = TimeSpan.FromTicks(DateTime.UtcNow.Ticks - Interlocked.Read(ref _lastFrameTicks));
+                if (idle >= StallLimit)
+                    throw new ToolException("FMP_PLAYER_STALLED",
+                        $"The game has run no frame for {idle.TotalSeconds:0} s (paused: {(_paused ? "yes" : "no")}, focused: {(_focused ? "yes" : "no")}): " +
+                        "it is in the background, behind another screen, or its main thread is blocked.");
+            }
+        }
+
+        internal static void OnPause(bool paused)
+        {
+            _paused = paused;
+            Debug.Log(Tag + (paused ? "paused" : "resumed"));
+        }
+
+        internal static void OnFocus(bool focused)
+        {
+            _focused = focused;
+            Debug.Log(Tag + (focused ? "focus on" : "focus off"));
         }
 
         static string Sha256(string value)
@@ -224,5 +283,9 @@ namespace Feeder.MCP.Player
     sealed class MatrixPlayerPump : MonoBehaviour
     {
         void Update() => MatrixPlayer.Drain();
+
+        void OnApplicationPause(bool paused) => MatrixPlayer.OnPause(paused);
+
+        void OnApplicationFocus(bool focused) => MatrixPlayer.OnFocus(focused);
     }
 }

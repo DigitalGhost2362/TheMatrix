@@ -58,8 +58,11 @@ no USB or wireless debugging, no adb. Testers and borrowed phones work as they a
    and the steps: scan with the camera, open the link, Download APK (Chrome warns: Download anyway), open the file,
    Install (first time: Settings, Allow from this source, back; Play Protect: More details, Install without
    scanning), open the app. Installing over the old build keeps the game's data.
-3. `device action=status` shows 'Phone: linked' with the model, GPU, graphics API (Vulkan or OpenGL ES), screen
-   and FPS once the app runs.
+3. In the same turn, right after the steps, call `device action=wait`: it answers by itself once the new app links
+   (or a closed or frozen one answers again), with the model, GPU, graphics API (Vulkan or OpenGL ES), screen and FPS.
+   A device build keeps the phone's screen on while the app is in front: a screen that goes off lets Android freeze
+   the app, and then nothing reaches it until the person wakes the phone.
+   Never ask the person to say they are done, and never ask them to read the screen: read it with the tools.
 
 ## 3. Plan the probes before build 1
 
@@ -72,6 +75,11 @@ List what the bug needs measured, then make sure build 1 can answer all of it:
 | is an object on, drawn, covered; does the GPU support its shader; a shader global | `device action=inspect path=... globals=...` |
 | start from a cold app | `device action=restart` (answers once the app linked again) |
 | a run with or without ads | `device action=ads on=false` / `on=true` (kept across restarts) |
+| what the screen shows now | `device action=shot` (a JPG in Docs/Playtest_Runs) |
+| a fresh-install state, or a prepared one | `device action=prefs op=clear` / `op=set key=... value=...`, `device action=files op=clear` |
+| a setting or a game hook (quality, frame rate, culture, a cheat) | `device action=call target=Type.Member value=...` |
+| Vulkan against OpenGL ES on the same install | `device action=restart args=-force-gles`, then `args=-force-vulkan` |
+| why the app froze, was killed or crashed | `device action=logs previous=true` (black box of the previous run) |
 | a value only the game knows | a static method of your own under `#if MATRIX_DEVICE`, called by `call` in the flow: write it **before** build 1 |
 
 ## 4. Ads
@@ -112,8 +120,9 @@ List what the bug needs measured, then make sure build 1 can answer all of it:
    the run, saves are not restored (`## Side effects` says so).
 2. Read the report and open the shots. Bugs seen only on the phone (graphics on Vulkan, ads, consent, permissions,
    performance) are proven only by a run on the phone.
-3. 'No player is linked': the app is closed, in the background, behind an Android screen (an ad, a dialog), or the
-   phone left the Wi-Fi. Ask the person to look at the phone.
+3. 'No player is linked': the app is closed, or the phone left the Wi-Fi. 'The game has run no frame': it is in the
+   background or behind an Android screen (an ad, a dialog). Ask the person for that one action (open the app, close
+   the screen) and call `device action=wait` at once.
 ";
     }
 }

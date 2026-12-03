@@ -18,7 +18,8 @@ All notable changes to this package are documented here.
   from IL2CPP stripping. Without `MATRIX_DEVICE` no playtest or device code goes into a build.
 - Server 0.10.0: an optional LAN listener (`FeederMatrix:LanPort`, off by default). It accepts only the player link of
   a device build with the LAN token, and the install page `/device` with the newest APK; MCP stays on loopback. A
-  new token is made each time LAN is turned on. A device on the LAN listener cannot replace the Editor's tool list.
+  token is made once per project and kept when LAN is turned off and on, so installed builds keep linking. A device on
+  the LAN listener cannot replace the Editor's tool list.
 - Device diagnostics, served by the phone itself while it is linked: `device-logs` reads its console (last 2000
   messages, filter by type or pattern, a cursor for only newer ones) and `device-profiler action=stats` reports the
   device, FPS, frame time percentiles, hitches, main thread time, GC allocation, draw calls, batches, triangles and
@@ -42,6 +43,19 @@ All notable changes to this package are documented here.
 - `MatrixDeviceBuild.IsBuilding` for a project's own build step. A device build turns the AppLovin MAX terms and
   privacy flow off for that build only and puts the project setting back after, even when the build fails.
 - Flow step `click-if <path> [timeout]`: clicks a screen when it comes, else goes on (first start, daily popups).
+- `device action=wait`: answers by itself once the phone is reachable through what the person did (a new install
+  opened, or a closed or frozen app opened or woken), so an agent never asks the person to report back.
+- Phone actions that need no new install: `restart` takes `mode` (kill, exit) and `args` (Unity start arguments, so
+  `args=-force-gles` / `-force-vulkan` tests both graphics APIs on one install); `prefs` lists, reads, sets, deletes
+  or clears PlayerPrefs; `files` lists, deletes or clears the save folder (Unity's own files and the black box stay);
+  `call` reads or sets any static property or field and calls any static method by type and name; `shot` saves a
+  screenshot of the phone in `Docs/Playtest_Runs`.
+- Black box on the phone: the console and a line of link state every 5 s go to a file that the next run reads with
+  `device action=logs previous=true`, so a frozen, killed or crashed app still says what happened.
+- A device build carries every PC address and finds the PC on the LAN when none answers (server 0.10.2 answers a UDP
+  broadcast on the LAN port), so a new PC address needs no new install.
+- Device builds keep the engine code the game never calls (`Strip Engine Code` off and engine modules preserved for
+  that build only), so `call` reaches any engine setting.
 
 ### Changed
 
@@ -52,6 +66,18 @@ All notable changes to this package are documented here.
   phone says an Android screen (an ad, a consent dialog) may cover the app.
 - A phone tool called with an argument it does not take is refused with the names it takes, instead of using defaults.
 - `device action=stats` drops the frames of a pause (an ad, an install, the home screen) instead of counting them.
+
+### Fixed
+
+- A phone tool no longer waits 60 s on an app that runs no frame: it answers at once with the reason (paused, out of
+  focus). A device build keeps the screen on while the app is in front, since Android freezes an app whose screen
+  went off and nothing reaches it then.
+- `device action=restart` kills the process instead of `Runtime.exit`, which could leave a half-dead process that the
+  reopened app landed in, linked but deaf.
+- Server 0.10.1: an Editor waiting on a phone call still delivers its heartbeat and other tool results (parallel hub
+  calls), so the server no longer reports a stalled Editor during a phone call.
+- `build-start` saves changed open scenes before building: a build step (Visual Scripting's AOT pre-build) asked to
+  save them in a dialog no agent can answer, and the build waited forever.
 
 ## [2.0.0] - 2026-11-25
 

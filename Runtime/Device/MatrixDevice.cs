@@ -1,5 +1,12 @@
 #nullable enable
 using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
 using Feeder.MCP.Player;
 using UnityEngine;
 
@@ -18,18 +25,23 @@ namespace Feeder.MCP.Device
         public sealed class Config
         {
             public string host = string.Empty;
+            // every address the PC had at build time; when none answers the app asks the LAN (DeviceDiscovery on the server)
+            public string[] hosts = Array.Empty<string>();
             public int port;
             public string token = string.Empty;
             public string project = string.Empty;
         }
 
         static Config? _config;
+        // host:port found off the main thread; the status object links once it is set
+        static volatile string? _found;
+        static string _address = string.Empty;
         static Action<bool>? _adsSwitch;
 
         const string AdsKey = "Feeder.Matrix.Device.Ads";
 
-        public static string Address => _config == null ? string.Empty : _config.host + ":" + _config.port;
-        public static string Host => _config?.host ?? string.Empty;
+        public static string Address => _address.Length > 0 ? _address : _config == null ? string.Empty : _config.host + ":" + _config.port;
+        public static string Host => Address.Split(':')[0];
 
         /// <summary>
         /// The project's ads on/off, registered from a file under <c>#if MATRIX_DEVICE</c> as early as the ads code allows,
@@ -82,7 +94,10 @@ namespace Feeder.MCP.Device
                 return;
             }
             _config = JsonUtility.FromJson<Config>(asset.text);
-            MatrixPlayer.Connect(_config.host, _config.port, _config.token, _config.project);
+            // a phone whose screen times out stops the app, and Android then freezes it: the Matrix can no longer reach it
+            Screen.sleepTimeout = SleepTimeout.NeverSleep;
+            var config = _config;
+            _ = Task.Run(() => _found = FindPc(config));
             var status = new GameObject("Matrix Device Status") { hideFlags = HideFlags.HideAndDontSave };
             UnityEngine.Object.DontDestroyOnLoad(status);
             status.AddComponent<MatrixDeviceStatus>();
@@ -100,7 +115,72 @@ namespace Feeder.MCP.Device
                 _warning.enabled = false;
             }
 
-            void Update() => _warning!.enabled = !MatrixPlayer.IsConnected && Time.realtimeSinceStartup >= WarnAfterSeconds;
+            void Update()
+            {
+                if (_address.Length == 0 && _found != null && _config != null)
+                {
+                    _address = _found;
+                    var parts = _address.Split(':');
+                    MatrixPlayer.Connect(parts[0], int.Parse(parts[1]), _config.token, _config.project);
+                }
+                _warning!.enabled = !MatrixPlayer.IsConnected && Time.realtimeSinceStartup >= WarnAfterSeconds;
+            }
+        }
+
+        // the build's own addresses first, then a LAN broadcast the server answers; tries until the PC is back
+        static string FindPc(Config config)
+        {
+            var hosts = new List<string>();
+            foreach (var host in new[] { config.host }.Concat(config.hosts))
+                if (host.Length > 0 && !hosts.Contains(host))
+                    hosts.Add(host);
+            for (var round = 1; ; round++)
+            {
+                foreach (var host in hosts)
+                    if (Reachable(host, config.port))
+                        return host + ":" + config.port;
+                var asked = Discover(config.port);
+                if (asked != null)
+                {
+                    Debug.Log("[Matrix device] the PC answered from a new address: " + asked);
+                    return asked;
+                }
+                Thread.Sleep(Math.Min(15000, 2000 * round));
+            }
+        }
+
+        static bool Reachable(string host, int port)
+        {
+            try
+            {
+                using var tcp = new TcpClient();
+                return tcp.ConnectAsync(host, port).Wait(1500) && tcp.Connected;
+            }
+            catch (Exception)
+            {
+                return false;
+            }
+        }
+
+        static string? Discover(int port)
+        {
+            try
+            {
+                using var udp = new UdpClient { EnableBroadcast = true };
+                udp.Client.ReceiveTimeout = 2000;
+                var ask = Encoding.UTF8.GetBytes("feeder-matrix?");
+                udp.Send(ask, ask.Length, new IPEndPoint(IPAddress.Broadcast, port));
+                var from = new IPEndPoint(IPAddress.Any, 0);
+                var answer = Encoding.UTF8.GetString(udp.Receive(ref from));
+                const string Prefix = "feeder-matrix ";
+                return answer.StartsWith(Prefix, StringComparison.Ordinal) && int.TryParse(answer.Substring(Prefix.Length), out var found)
+                    ? from.Address + ":" + found
+                    : null;
+            }
+            catch (Exception)
+            {
+                return null;
+            }
         }
 
         // a line in the corner while the PC cannot be reached, so the tester knows to check the network

@@ -44,6 +44,16 @@ namespace Feeder.MCP.Device
         static int _frameCount;
         static readonly List<(string label, string unit, ProfilerRecorder recorder)> Recorders = new List<(string, string, ProfilerRecorder)>();
 
+        // a black box on the phone's storage: the console and a line of link state every few seconds, kept for the next
+        // run so a frozen, killed or crashed app still tells what happened (device-logs previous=true)
+        const string BlackBox = "matrix-device.log";
+        const string PreviousBlackBox = "matrix-device-previous.log";
+        const int WatchdogMs = 5000;
+        static readonly object FileGate = new object();
+        static StreamWriter? _file;
+        static string _folder = string.Empty;
+        static readonly System.Diagnostics.Stopwatch Clock = System.Diagnostics.Stopwatch.StartNew();
+
         static string _captureState = "idle";
         static string _captureFile = string.Empty;
         static string _captureError = string.Empty;
@@ -57,6 +67,46 @@ namespace Feeder.MCP.Device
             lock (LogGate)
                 Logs.Clear();
             _frameCount = 0;
+            if (!Application.isEditor)
+                OpenBlackBox();
+        }
+
+        static void OpenBlackBox()
+        {
+            try
+            {
+                _folder = Application.persistentDataPath;
+                var path = Path.Combine(_folder, BlackBox);
+                var previous = Path.Combine(_folder, PreviousBlackBox);
+                if (File.Exists(path))
+                    File.Copy(path, previous, true);
+                lock (FileGate)
+                    _file = new StreamWriter(path, false) { AutoFlush = true };
+                Write("start " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
+                new System.Threading.Thread(Watchdog) { IsBackground = true, Name = "Matrix device watchdog" }.Start();
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning("[Matrix device] no black box file: " + e.Message);
+            }
+        }
+
+        static void Watchdog()
+        {
+            while (true)
+            {
+                System.Threading.Thread.Sleep(WatchdogMs);
+                Write("state: " + MatrixPlayer.LinkState);
+            }
+        }
+
+        static void Write(string line)
+        {
+            lock (FileGate)
+            {
+                try { _file?.WriteLine($"[{Clock.Elapsed.TotalSeconds.ToString("0.0", CultureInfo.InvariantCulture)}s] {line}"); }
+                catch (Exception) { _file = null; }
+            }
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -93,6 +143,7 @@ namespace Feeder.MCP.Device
                 while (Logs.Count > LogCapacity)
                     Logs.Dequeue();
             }
+            Write(type + ": " + (message.Length > 300 ? message.Substring(0, 300) + "..." : message));
         }
 
         public sealed class LogPage
@@ -114,8 +165,11 @@ namespace Feeder.MCP.Device
             [Description("Comma-separated types: Error, Exception, Assert, Warning, Log. Empty = all.")] string? types = null,
             [Description("Regular expression the message must match.")] string? include = null,
             [Description("Most recent entries to return. Default 50.")] int maxEntries = 50,
-            [Description("Add stack traces (errors and exceptions always carry the first lines).")] bool includeStackTrace = false)
+            [Description("Add stack traces (errors and exceptions always carry the first lines).")] bool includeStackTrace = false,
+            [Description("true: the black box of the app's previous run (console and link state every 5 s), for an app that froze, was killed or crashed.")] bool previous = false)
         {
+            if (previous)
+                return ReadPrevious(include, maxEntries);
             long.TryParse(afterCursor, out var after);
             var wanted = string.IsNullOrWhiteSpace(types)
                 ? null
@@ -144,6 +198,22 @@ namespace Feeder.MCP.Device
                 Restarted = restarted,
                 Entries = take.Select(e => Format(e, includeStackTrace)).ToArray(),
             };
+        }
+
+        static LogPage ReadPrevious(string? include, int maxEntries)
+        {
+            var path = Path.Combine(_folder, PreviousBlackBox);
+            if (!File.Exists(path))
+            {
+                var files = Directory.Exists(_folder)
+                    ? string.Join(", ", new DirectoryInfo(_folder).GetFiles().Select(f => $"{f.Name} {f.Length} B"))
+                    : "missing";
+                return new LogPage { Entries = new[] { $"no previous run recorded on this phone (folder '{_folder}': {files}; black box open: {(_file != null ? "yes" : "no")})" } };
+            }
+            var pattern = string.IsNullOrEmpty(include) ? null : new Regex(include!, RegexOptions.IgnoreCase, TimeSpan.FromSeconds(1));
+            var lines = File.ReadAllLines(path).Where(l => pattern == null || pattern.IsMatch(l)).ToList();
+            var take = lines.Skip(Math.Max(0, lines.Count - Math.Max(1, maxEntries))).ToArray();
+            return new LogPage { Returned = take.Length, Entries = take };
         }
 
         static string Format(Entry e, bool stackTrace)

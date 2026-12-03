@@ -51,7 +51,7 @@ namespace Feeder.MCP.Editor.Device
             ? $" --FeederMatrix:LanPort={LanPort} --FeederMatrix:LanToken={Token} --FeederMatrix:DeviceFolder=\"{Folder}\""
             : string.Empty;
 
-        // a new token each time it is turned on, so an old build or an old QR stops working; the server restarts to listen
+        // the token is made once per project and kept; the server restarts to listen
         public static void SetLan(bool enabled)
         {
             if (enabled)
@@ -64,7 +64,9 @@ namespace Feeder.MCP.Editor.Device
         // the new token and the flag only; the caller restarts the server once its own answer is out
         public static void TurnLanOn()
         {
-            EditorPrefs.SetString(Key("Token"), NewToken());
+            // kept once made, so turning LAN off and on does not cut off the builds already installed
+            if (Token.Length == 0)
+                EditorPrefs.SetString(Key("Token"), NewToken());
             EditorPrefs.SetBool(Key("Lan"), true);
         }
 
@@ -87,6 +89,7 @@ namespace Feeder.MCP.Editor.Device
         public static string BuildConfigJson() => JsonUtility.ToJson(new Feeder.MCP.Device.MatrixDevice.Config
         {
             host = Host,
+            hosts = Addresses().ToArray(),
             port = LanPort,
             token = Token,
             project = MatrixPlayer.ProjectIdFor(MatrixPluginEditor.ProjectRootPath),

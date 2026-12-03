@@ -87,8 +87,8 @@ namespace Feeder.MCP.Editor.Playtest
             try
             {
                 // right after an install or a restart the app needs a few seconds to link
-                if (!await Device.DeviceLink.WaitLinkedAsync(LinkWait, ct))
-                    throw new InvalidOperationException($"No player is linked to the matrix after {LinkWait.TotalSeconds:0} s.");
+                if (await Device.DeviceLink.WaitLinkedAsync(LinkWait, ct) is { } away)
+                    throw new InvalidOperationException($"The phone did not answer within {LinkWait.TotalSeconds:0} s: {away}");
                 _progress = await CallAsync(start, ct);
                 var deadline = DateTime.UtcNow + GiveUp;
                 while (true)

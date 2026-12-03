@@ -30,8 +30,8 @@ namespace Feeder.MCP.Editor.Device
             return text;
         }
 
-        // true once the phone answers; a restart, an install or an ad in front keeps it away for a while
-        public static async Task<bool> WaitLinkedAsync(TimeSpan timeout, CancellationToken ct)
+        // null once the phone answers, else the phone's last reason; a restart, an install or an ad in front keeps it away a while
+        public static async Task<string?> WaitLinkedAsync(TimeSpan timeout, CancellationToken ct)
         {
             var deadline = DateTime.UtcNow + timeout;
             while (true)
@@ -39,15 +39,15 @@ namespace Feeder.MCP.Editor.Device
                 try
                 {
                     await CallAsync("runtime-ping", "{}", ct);
-                    return true;
+                    return null;
                 }
                 catch (Exception) when (!ct.IsCancellationRequested && DateTime.UtcNow < deadline)
                 {
                     await Task.Delay(TimeSpan.FromSeconds(2), ct);
                 }
-                catch (Exception) when (!ct.IsCancellationRequested)
+                catch (Exception e) when (!ct.IsCancellationRequested)
                 {
-                    return false;
+                    return e.Message;
                 }
             }
         }

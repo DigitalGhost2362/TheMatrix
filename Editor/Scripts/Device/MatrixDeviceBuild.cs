@@ -23,6 +23,7 @@ namespace Feeder.MCP.Editor.Device
 
         static bool _active;
         IDisposable? _consent;
+        bool _stripEngineCode;
 
         /// <summary>
         /// True while Matrix builds a device build. A project's own build step (IPreprocessBuildWithReport...) reads it to
@@ -41,13 +42,17 @@ namespace Feeder.MCP.Editor.Device
             AssetDatabase.ImportAsset(config, ImportAssetOptions.ForceSynchronousImport);
             options.extraScriptingDefines = (options.extraScriptingDefines ?? Array.Empty<string>()).Append(Define).Distinct().ToArray();
             _active = true;
-            return new MatrixDeviceBuild { _consent = DeviceBuildConsent.Off() };
+            // device action=call reaches any engine setting only if the engine code the game never calls stays in
+            var build = new MatrixDeviceBuild { _consent = DeviceBuildConsent.Off(), _stripEngineCode = PlayerSettings.stripEngineCode };
+            PlayerSettings.stripEngineCode = false;
+            return build;
         }
 
         public void Dispose()
         {
             _active = false;
             _consent?.Dispose();
+            PlayerSettings.stripEngineCode = _stripEngineCode;
             AssetDatabase.DeleteAsset(TempFolder);
         }
 
@@ -62,6 +67,7 @@ namespace Feeder.MCP.Editor.Device
                             a.sourceFiles.Any(f => f.StartsWith("Assets/", StringComparison.Ordinal)))
                 .Select(a => a.name)
                 .Append(typeof(Feeder.MCP.Device.MatrixDevice).Assembly.GetName().Name)
+                .Concat(EngineAssemblies(data.inputDirectory))
                 .Distinct()
                 .OrderBy(n => n, StringComparer.Ordinal);
             var xml = new StringBuilder("<linker>\n");
@@ -73,6 +79,11 @@ namespace Feeder.MCP.Editor.Device
             File.WriteAllText(path, xml.ToString());
             return path;
         }
+
+        // the engine modules of this build, kept whole for device action=call
+        static string[] EngineAssemblies(string folder) => Directory.Exists(folder)
+            ? Directory.GetFiles(folder, "UnityEngine*.dll").Select(Path.GetFileNameWithoutExtension).ToArray()!
+            : Array.Empty<string>();
 
         // still part of the interface on older Unity versions
         public void OnBeforeRun(BuildReport report, UnityEditor.UnityLinker.UnityLinkerBuildPipelineData data) { }
