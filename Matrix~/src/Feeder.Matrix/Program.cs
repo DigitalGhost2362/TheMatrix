@@ -65,6 +65,7 @@ try
     builder.Services.AddSingleton<AgentDirectory>();
     builder.Services.AddSingleton<EditorLock>();
     builder.Services.AddHostedService<EditorLockMonitor>();
+    builder.Services.AddHostedService<DeviceDiscovery>();
     builder.Services.AddSingleton<ServerTools>();
     builder.Services.AddSingleton<MatrixResources>();
     builder.Services.AddSingleton<AgentInstructions>();
@@ -281,7 +282,7 @@ static GetPromptResult throwPromptNotFound(string? name)
 
 public static class MatrixVersion
 {
-    public const string Value = "0.10.0";
+    public const string Value = "0.10.2";
 }
 
 // Exposes the entry point to WebApplicationFactory-based integration tests.
