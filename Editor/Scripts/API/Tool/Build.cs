@@ -9,6 +9,7 @@ using Feeder.MCP.Editor.API.BuildRunner;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -188,6 +189,7 @@ namespace Feeder.MCP.Editor.API
             Executing = true;
             try
             {
+                SaveChangedScenes(jobId);
                 var parent = Path.GetDirectoryName(plan.OutputPath);
                 if (!string.IsNullOrEmpty(parent))
                     Directory.CreateDirectory(parent);
@@ -217,6 +219,30 @@ namespace Feeder.MCP.Editor.API
             {
                 Executing = false;
             }
+        }
+
+        // a build step (Visual Scripting's AOT pre-build) asks to save a changed scene in a modal dialog no agent can answer
+        static void SaveChangedScenes(string jobId)
+        {
+            var saved = new System.Collections.Generic.List<string>();
+            for (var i = 0; i < SceneManager.sceneCount; i++)
+            {
+                var scene = SceneManager.GetSceneAt(i);
+                if (!scene.isDirty)
+                    continue;
+                if (string.IsNullOrEmpty(scene.path))
+                    throw new InvalidOperationException($"The open scene '{scene.name}' is untitled and has unsaved changes: save it (scene-save with a path) or close it, then call build-start again.");
+                if (!EditorSceneManager.SaveScene(scene))
+                    throw new InvalidOperationException($"Could not save the changed scene {scene.path} before the build.");
+                saved.Add(scene.path);
+            }
+            if (saved.Count == 0)
+                return;
+            var record = BuildJobStore.Read();
+            if (record == null || record.jobId != jobId)
+                return;
+            record.notes.Add("Saved the changed scene(s) " + string.Join(", ", saved) + " before building, so no save dialog could block the build.");
+            BuildJobStore.Write(record);
         }
 
         static void Finish(string jobId, BuildReport report)
