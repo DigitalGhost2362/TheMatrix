@@ -43,6 +43,10 @@ All notable changes to this package are documented here.
 - `MatrixDeviceBuild.IsBuilding` for a project's own build step. A device build turns the AppLovin MAX terms and
   privacy flow off for that build only and puts the project setting back after, even when the build fails.
 - Flow step `click-if <path> [timeout]`: clicks a screen when it comes, else goes on (first start, daily popups).
+- Flow step `drag <path> <dx> <dy> [seconds]`: a finger pressed on the object's center, moved by `dx dy` points
+  (1080 points = the screen height) and lifted, for swipes, camera drags and sliders. With the StandaloneInputModule it
+  goes through the input module like a real touch (drag threshold, no drag while the cursor is locked); with another
+  module the step note says the events went to the UI directly.
 - `device action=wait`: answers by itself once the phone is reachable through what the person did (a new install
   opened, or a closed or frozen app opened or woken), so an agent never asks the person to report back.
 - Phone actions that need no new install: `restart` takes `mode` (kill, exit) and `args` (Unity start arguments, so

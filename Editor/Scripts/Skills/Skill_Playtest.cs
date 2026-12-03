@@ -179,6 +179,7 @@ What it proves, in one line.
 |---|---|
 | `click <path or ""label""> [timeout]` | waits until shown, interactable and not covered, moves the cursor, clicks (enter, down, up, click) |
 | `click-if <path or ""label""> [timeout]` | like `click` when the target comes within the timeout, else `absent` and the flow goes on: screens only some runs show (first start, a daily popup) |
+| `drag <path> <dx> <dy> [seconds]` | a finger pressed on the object's center, moved by `dx dy` points (1080 points = the screen height, `dy` down) over `seconds` (default 0.5), then lifted: a swipe, a camera drag, a slider. With the StandaloneInputModule it goes through the input module like a real touch, so it meets the same rules (drag threshold, no drag while the cursor is locked); with another module the step note says the events went to the UI directly |
 | `expect-visible <path> [timeout]` / `expect-hidden` | shown = active, every Canvas above it on, alpha above 0, and no other UI over its center (`covered by <path>`); fails on timeout |
 | `expect-active <path> [timeout]` / `expect-inactive` | GameObject active state only |
 | `wait <seconds>` | real time |

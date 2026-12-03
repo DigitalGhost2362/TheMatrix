@@ -57,7 +57,7 @@ namespace Feeder.MCP.Editor.Playtest
     // one flow of Playtest.md played step by step, one Step() per frame, the same on the Editor and on a device
     internal sealed class PlaytestFlow
     {
-        enum Phase { Start, Seek, Move, Hit, Settle }
+        enum Phase { Start, Seek, Move, Hit, Settle, Drag, Lift }
 
         sealed class Row
         {
@@ -99,6 +99,15 @@ namespace Feeder.MCP.Editor.Playtest
         double _moveStart;
         double _moveSeconds;
         double _clickStart = -1;
+        // drag: from and to in screen pixels, the cursor holds its pressed frame while the finger is down
+        Vector2 _dragFrom;
+        Vector2 _dragTo;
+        double _dragStart;
+        double _dragSeconds;
+        bool _holdPress;
+#if MATRIX_UGUI
+        PlaytestFinger? _finger;
+#endif
         double _settleStart;
         long _lastSignature;
         int _stable;
@@ -195,6 +204,8 @@ namespace Feeder.MCP.Editor.Playtest
             {
                 case "click":
                     return Click(step, now, waited);
+                case "drag":
+                    return Drag(step, now, waited);
                 case "click-if":
                 {
                     // a screen that only some runs show (first start, a daily popup): click it when it comes, else go on
@@ -377,6 +388,104 @@ namespace Feeder.MCP.Editor.Playtest
             }
         }
 
+        // a finger pressed on the object's center, moved by dx dy points (1080 points = the screen height, dy down) over
+        // the given seconds, then lifted; it goes through the input module like a player's finger
+        bool Drag(PlaytestStep step, double now, double waited)
+        {
+#if MATRIX_UGUI
+            switch (_phase)
+            {
+                case Phase.Seek:
+                {
+                    _target = PlaytestScene.Find(step.Args[0]);
+                    var rect = default(Rect);
+                    var blocker = _target == null ? "not found" : PlaytestScene.Blocker(_target, out _targetScreen, out rect);
+                    if (blocker != null)
+                    {
+                        if (waited > ShowBlockerAfter && blocker.StartsWith("covered", StringComparison.Ordinal))
+                            _cursor.Blocked = blocker;
+                        if (waited > _timeout)
+                            Fail(blocker);
+                        return false;
+                    }
+                    _cursor.Blocked = string.Empty;
+                    var points = Screen.height / 1080f;
+                    _dragFrom = _targetScreen;
+                    _dragTo = _targetScreen + new Vector2(ParseFloat(step.Args[1]), -ParseFloat(step.Args[2])) * points;
+                    _dragSeconds = Math.Max(0.05, (step.Args.Length > 3 ? ParseFloat(step.Args[3]) : 0.5f) / _options.Speed);
+                    AutoFrame("before", step);
+                    if (!_useCursor)
+                        return Press(step, now);
+                    _cursor.Target = Normalize(rect);
+                    _moveFrom = _cursor.Position;
+                    var travel = Vector2.Distance(Denormalize(_moveFrom), Denormalize(Normalize(_dragFrom)));
+                    _moveSeconds = Mathf.Clamp(_theme.moveMinMs + travel * _theme.moveMsPerPoint, _theme.moveMinMs, _theme.moveMaxMs) / 1000.0 / _options.Speed;
+                    _moveStart = now;
+                    _phase = Phase.Move;
+                    return false;
+                }
+                case Phase.Move:
+                {
+                    var k = Math.Min(1.0, (now - _moveStart) / _moveSeconds);
+                    _cursor.Position = Vector2.Lerp(_moveFrom, Normalize(_dragFrom), Ease((float)k));
+                    return k >= 1.0 && Press(step, now);
+                }
+                case Phase.Drag:
+                {
+                    var k = (float)Math.Min(1.0, (now - _dragStart) / _dragSeconds);
+                    var at = Vector2.Lerp(_dragFrom, _dragTo, Ease(k));
+                    _finger!.MoveTo(at);
+                    _cursor.Position = Normalize(at);
+                    _cursor.Target = null;
+                    if (k < 1f)
+                        return false;
+                    _finger.Lift();
+                    _phase = Phase.Lift;
+                    return false;
+                }
+                case Phase.Lift:
+                {
+                    // the input module read the lifted touch last frame
+                    var throughInput = _finger!.ThroughInputModule;
+                    _finger.Release();
+                    _finger = null;
+                    _holdPress = false;
+                    _clickStart = now - (_theme.hitFrame + 1) / (_theme.fps * _options.Speed);
+                    if (!throughInput)
+                        _rows[_index].Note = "events sent to the UI directly: this input module does not read touches through BaseInput";
+                    return AfterClick(now);
+                }
+                case Phase.Settle:
+                {
+                    if (!Settled(now, _settleMax, out _))
+                        return false;
+                    AutoFrame("result", step);
+                    return true;
+                }
+                default:
+                    throw new ArgumentOutOfRangeException(nameof(_phase), _phase, null);
+            }
+#else
+            Fail("drag needs the Unity UI package (com.unity.ugui)");
+            return false;
+#endif
+        }
+
+#if MATRIX_UGUI
+        bool Press(PlaytestStep step, double now)
+        {
+            _finger = PlaytestFinger.Press(_dragFrom);
+            _dragStart = now;
+            _holdPress = true;
+            _clickStart = -1;
+            _cursor.ClickFrame = Math.Min(_theme.hitFrame + 1, _theme.frames - 1);
+            _host.RefreshCursor();
+            AutoFrame("press", step);
+            _phase = Phase.Drag;
+            return false;
+        }
+#endif
+
         // with autoshot the step waits for the screen it opened, for the result frame
         bool AfterClick(double now)
         {
@@ -420,6 +529,11 @@ namespace Feeder.MCP.Editor.Playtest
 
         void AnimateClick(double now)
         {
+            if (_holdPress)
+            {
+                _cursor.ClickFrame = Math.Min(_theme.hitFrame + 1, _theme.frames - 1);
+                return;
+            }
             var frame = ClickFrame(now);
             if (frame >= _theme.frames)
             {

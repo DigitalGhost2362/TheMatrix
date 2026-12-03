@@ -34,6 +34,7 @@ namespace Feeder.MCP.Editor.Playtest
         {
             ["click"] = (1, 2),
             ["click-if"] = (1, 2),
+            ["drag"] = (3, 4),
             ["expect-active"] = (1, 2),
             ["expect-inactive"] = (1, 2),
             ["expect-visible"] = (1, 2),
