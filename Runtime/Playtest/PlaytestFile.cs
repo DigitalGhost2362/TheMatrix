@@ -33,6 +33,8 @@ namespace Feeder.MCP.Editor.Playtest
         static readonly Dictionary<string, (int min, int max)> Verbs = new Dictionary<string, (int, int)>
         {
             ["click"] = (1, 2),
+            ["click-if"] = (1, 2),
+            ["drag"] = (3, 4),
             ["expect-active"] = (1, 2),
             ["expect-inactive"] = (1, 2),
             ["expect-visible"] = (1, 2),
@@ -75,10 +77,11 @@ namespace Feeder.MCP.Editor.Playtest
             return null;
         }
 
-        public static PlaytestFile Load(string path)
+        public static PlaytestFile Load(string path) => Parse(File.ReadAllLines(path), path);
+
+        public static PlaytestFile Parse(string[] lines, string path)
         {
             var file = new PlaytestFile { Path = path };
-            var lines = File.ReadAllLines(path);
             List<PlaytestStep>? steps = null;
             var inSetup = false;
             var inFence = false;

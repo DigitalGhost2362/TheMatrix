@@ -178,7 +178,9 @@ What it proves, in one line.
 | Verb | Does |
 |---|---|
 | `click <path or ""label""> [timeout]` | waits until shown, interactable and not covered, moves the cursor, clicks (enter, down, up, click) |
-| `expect-visible <path> [timeout]` / `expect-hidden` | shown = active, every Canvas above it on, alpha above 0; fails on timeout |
+| `click-if <path or ""label""> [timeout]` | like `click` when the target comes within the timeout, else `absent` and the flow goes on: screens only some runs show (first start, a daily popup) |
+| `drag <path> <dx> <dy> [seconds]` | a finger pressed on the object's center, moved by `dx dy` points (1080 points = the screen height, `dy` down) over `seconds` (default 0.5), then lifted: a swipe, a camera drag, a slider. With the StandaloneInputModule it goes through the input module like a real touch, so it meets the same rules (drag threshold, no drag while the cursor is locked); with another module the step note says the events went to the UI directly |
+| `expect-visible <path> [timeout]` / `expect-hidden` | shown = active, every Canvas above it on, alpha above 0, and no other UI over its center (`covered by <path>`); fails on timeout |
 | `expect-active <path> [timeout]` / `expect-inactive` | GameObject active state only |
 | `wait <seconds>` | real time |
 | `wait-until <Type.Member> <value> [timeout]` | until a static field, property or parameterless method reads `<value>` (invariant text, any case); fails with `still <value>` on timeout |
@@ -229,6 +231,11 @@ Never change a flow so a real bug passes, and never change game code to make a f
 
 One line PASS/FAIL with steps, seconds and console errors; the failed step and why; the side effects; what
 changed in Playtest.md; the contact sheet shown inline; the report path. Release the editor lock.
+
+## On a phone (Matrix Device)
+
+The same flow runs on an Android phone over Wi-Fi with `device=true`; the Editor does not enter play mode. Setup,
+the install QR, ads, consent, restarts and the two-install rule are in skill `matrix-phone`: open it first.
 
 ## Faster play mode
 

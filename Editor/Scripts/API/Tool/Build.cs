@@ -9,6 +9,7 @@ using Feeder.MCP.Editor.API.BuildRunner;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -40,8 +41,11 @@ namespace Feeder.MCP.Editor.API
             string? outputPath = null,
             [Description("A BuildTarget name (StandaloneWindows64, StandaloneOSX, StandaloneLinux64, Android, iOS, WebGL...). Default: the active build target.")]
             string? target = null,
-            [Description("Development build. Default: false")]
-            bool development = false
+            [Description("Development build. Default: false, true for a device build (its flows 'call' test code and it records Profiler captures).")]
+            bool? development = null,
+            [Description("Matrix device build for 'playtest device=true': defines MATRIX_DEVICE and links back to this Editor over the LAN. " +
+                "Default target Android, default output Builds/MatrixDevice/; needs LAN on in Matrix Device.")]
+            bool device = false
         )
         {
             return MainThread.Instance.Run(() =>
@@ -59,13 +63,22 @@ namespace Feeder.MCP.Editor.API
                         return $"[build_running retry_after_ms={BuildJobStore.RetryAfterMs}] Build job {current.jobId} is still {current.state}.";
                     BuildJobStore.Complete(current, BuildJobStore.Interrupted, "Replaced by a new build; this one never reported back.");
                 }
+                // how long the same kind of build took last time, so nobody has to guess
+                var lastSeconds = current != null && current.device == device && current.state == BuildJobStore.Succeeded ? current.durationSec : 0;
 
+                if (device && !Device.MatrixDeviceSettings.LanEnabled)
+                    return "[lan_off] A device build links over the LAN: turn LAN on in Tools > Feeder > Matrix Bridge > Device first (the server restarts).";
                 var root = BuildJobStore.ProjectRoot;
+                if (device)
+                {
+                    target ??= nameof(BuildTarget.Android);
+                    outputPath ??= Path.Combine(Device.MatrixDeviceSettings.Folder, BuildRequest.Sanitize(PlayerSettings.productName));
+                }
                 var plan = BuildRequest.Validate(
                     scenes,
                     outputPath,
                     target,
-                    development,
+                    development ?? device,
                     root,
                     EditorUserBuildSettings.activeBuildTarget,
                     path => File.Exists(Path.Combine(root, path)) && !string.IsNullOrEmpty(AssetDatabase.AssetPathToGUID(path)),
@@ -75,11 +88,14 @@ namespace Feeder.MCP.Editor.API
                 if (!BuildPipeline.IsBuildTargetSupported(BuildPipeline.GetBuildTargetGroup(plan.Target), plan.Target))
                     throw new InvalidOperationException($"Build target {plan.Target} is not installed in this Unity (add its build support module).");
 
+                plan.Device = device;
                 var record = BuildJobStore.Begin(plan);
                 var jobId = record.jobId;
                 BuildJobRunner.Schedule(jobId, plan);
                 return BuildStatusFormat.Format(record, null, DateTime.UtcNow.Ticks) +
-                       "\nThe build starts in a moment and blocks the Editor until it ends: poll 'build-status'.";
+                       "\nThe build starts in a moment and blocks the Editor until it ends: poll 'build-status' at its retry_after_ms (no shell loop)." +
+                       (lastSeconds > 0 ? $"\nThe last {(device ? "device " : string.Empty)}build took {lastSeconds:0} s." : string.Empty) +
+                       (device ? "\nWhen it succeeds the Matrix Device window opens with the install QR." : string.Empty);
             });
         }
 
@@ -155,6 +171,7 @@ namespace Feeder.MCP.Editor.API
             OutputPath = record.outputPath,
             Target = Enum.TryParse<BuildTarget>(record.target, out var target) ? target : EditorUserBuildSettings.activeBuildTarget,
             Development = record.development,
+            Device = record.device,
         };
 
         public static void Execute(string jobId, BuildPlan plan)
@@ -172,17 +189,24 @@ namespace Feeder.MCP.Editor.API
             Executing = true;
             try
             {
+                SaveChangedScenes(jobId);
                 var parent = Path.GetDirectoryName(plan.OutputPath);
                 if (!string.IsNullOrEmpty(parent))
                     Directory.CreateDirectory(parent);
-                var report = BuildPipeline.BuildPlayer(new BuildPlayerOptions
+                var options = new BuildPlayerOptions
                 {
                     scenes = plan.Scenes,
                     locationPathName = plan.OutputPath,
                     target = plan.Target,
                     targetGroup = BuildPipeline.GetBuildTargetGroup(plan.Target),
                     options = plan.Development ? BuildOptions.Development : BuildOptions.None,
-                });
+                };
+                BuildReport report;
+                if (plan.Device)
+                    using (Device.MatrixDeviceBuild.Prepare(ref options))
+                        report = BuildPipeline.BuildPlayer(options);
+                else
+                    report = BuildPipeline.BuildPlayer(options);
                 Finish(jobId, report);
             }
             catch (Exception e)
@@ -195,6 +219,30 @@ namespace Feeder.MCP.Editor.API
             {
                 Executing = false;
             }
+        }
+
+        // a build step (Visual Scripting's AOT pre-build) asks to save a changed scene in a modal dialog no agent can answer
+        static void SaveChangedScenes(string jobId)
+        {
+            var saved = new System.Collections.Generic.List<string>();
+            for (var i = 0; i < SceneManager.sceneCount; i++)
+            {
+                var scene = SceneManager.GetSceneAt(i);
+                if (!scene.isDirty)
+                    continue;
+                if (string.IsNullOrEmpty(scene.path))
+                    throw new InvalidOperationException($"The open scene '{scene.name}' is untitled and has unsaved changes: save it (scene-save with a path) or close it, then call build-start again.");
+                if (!EditorSceneManager.SaveScene(scene))
+                    throw new InvalidOperationException($"Could not save the changed scene {scene.path} before the build.");
+                saved.Add(scene.path);
+            }
+            if (saved.Count == 0)
+                return;
+            var record = BuildJobStore.Read();
+            if (record == null || record.jobId != jobId)
+                return;
+            record.notes.Add("Saved the changed scene(s) " + string.Join(", ", saved) + " before building, so no save dialog could block the build.");
+            BuildJobStore.Write(record);
         }
 
         static void Finish(string jobId, BuildReport report)
@@ -228,6 +276,13 @@ namespace Feeder.MCP.Editor.API
                 _ => record.cancelRequested ? BuildJobStore.Cancelled : BuildJobStore.Failed,
             };
             BuildJobStore.Complete(record, state, state == BuildJobStore.Succeeded ? string.Empty : $"Build {summary.result}.");
+            // the person installs next: the QR is in that window
+            if (record.device && state == BuildJobStore.Succeeded)
+                Activity.EditorEvents.NextTick(() =>
+                {
+                    Device.MatrixDeviceWindow.SaveQr();
+                    Device.MatrixDeviceWindow.ShowWindow();
+                });
         }
     }
 

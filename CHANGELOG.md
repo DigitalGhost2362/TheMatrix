@@ -2,6 +2,92 @@
 
 All notable changes to this package are documented here.
 
+## [Unreleased]
+
+### Added
+
+- Device playtest: `playtest action=run flow=<name> device=true` plays the same `Docs/Playtest.md` flow on an Android
+  phone running a device build, with the same steps, cursor, report and contact sheet; shots are taken on the phone.
+  The phone links to the Matrix server over the local network, so it needs no developer options or USB debugging.
+  The step runner is shared code (`Feeder.MCP.Playtest`), so a flow behaves the same in the Editor and on the phone.
+  The save guard (`protect-prefs`) still runs in the Editor only.
+- Matrix Device window (`Tools > Feeder > Matrix Bridge > Device`): turns the LAN listener on or off, builds the
+  Android device build and shows a QR code for the install page, and says whether a phone is linked.
+- `build-start device=true`: builds with the `MATRIX_DEVICE` define (default target Android, output
+  `Builds/MatrixDevice/`). The build carries the PC address and a LAN token and keeps the Matrix and game assemblies
+  from IL2CPP stripping. Without `MATRIX_DEVICE` no playtest or device code goes into a build.
+- Server 0.10.0: an optional LAN listener (`FeederMatrix:LanPort`, off by default). It accepts only the player link of
+  a device build with the LAN token, and the install page `/device` with the newest APK; MCP stays on loopback. A
+  token is made once per project and kept when LAN is turned off and on, so installed builds keep linking. A device on
+  the LAN listener cannot replace the Editor's tool list.
+- Device diagnostics, served by the phone itself while it is linked: `device-logs` reads its console (last 2000
+  messages, filter by type or pattern, a cursor for only newer ones) and `device-profiler action=stats` reports the
+  device, FPS, frame time percentiles, hitches, main thread time, GC allocation, draw calls, batches, triangles and
+  memory over the last frames (`n/a` for a counter the device's graphics driver does not report).
+- `device` Editor tool: `status` (LAN, install page, newest APK, last device build, the linked phone with its model
+  and FPS) and `profile seconds=N`, which records a Unity Profiler capture on the phone (Development Build), copies it
+  to `Docs/Playtest_Runs/<stamp>-profile-device/profile.raw`, opens it in the Profiler window and answers with frame
+  times, the heaviest main thread markers and the top GC allocators.
+- `matrix-phone` skill, written into every project: setup, the install QR, the two-install rule (install 1
+  reproduces, install 2 confirms), ads and consent in device builds, `#if MATRIX_DEVICE` for phone-only game code,
+  and never developer options, USB or wireless debugging or adb. `matrix-playmode` now points to it.
+- `device` actions: `setup` (LAN on, `device`, `build-start`, `build-status` and `playtest` on, the install QR
+  saved as `Builds/MatrixDevice/install-qr.png`, the Matrix Device window opened), `lan-off`, `logs`, `stats`,
+  `restart` (cold restart of the app, answers once it linked again), `ads on=true|false` and `inspect path=...
+  globals=...` (one object: active, shown or covered, its components, renderers with visibility and shader support,
+  and shader globals). The tool sits in a new Device group of the Skills window, off by default.
+- Phone tool `device-app` (restart, ads, inspect), in the `Feeder.MCP.Device` assembly that compiles only with
+  `MATRIX_DEVICE` or in the Editor.
+- `MatrixDevice.AdsSwitch`: the project registers its ads on/off once; a device build starts with ads off and keeps
+  the choice of `device action=ads` across restarts. `call MatrixDevice.Ads false` does the same from a flow.
+- `MatrixDeviceBuild.IsBuilding` for a project's own build step. A device build turns the AppLovin MAX terms and
+  privacy flow off for that build only and puts the project setting back after, even when the build fails.
+- Flow step `click-if <path> [timeout]`: clicks a screen when it comes, else goes on (first start, daily popups).
+- Flow step `drag <path> <dx> <dy> [seconds]`: a finger pressed on the object's center, moved by `dx dy` points
+  (1080 points = the screen height) and lifted, for swipes, camera drags and sliders. With the StandaloneInputModule it
+  goes through the input module like a real touch (drag threshold, no drag while the cursor is locked); with another
+  module the step note says the events went to the UI directly.
+- `device action=wait`: answers by itself once the phone is reachable through what the person did (a new install
+  opened, or a closed or frozen app opened or woken), so an agent never asks the person to report back.
+- Phone actions that need no new install: `restart` takes `mode` (kill, exit) and `args` (Unity start arguments, so
+  `args=-force-gles` / `-force-vulkan` tests both graphics APIs on one install); `prefs` lists, reads, sets, deletes
+  or clears PlayerPrefs; `files` lists, deletes or clears the save folder (Unity's own files and the black box stay);
+  `call` reads or sets any static property or field and calls any static method by type and name; `shot` saves a
+  screenshot of the phone in `Docs/Playtest_Runs`.
+- Black box on the phone: the console and a line of link state every 5 s go to a file that the next run reads with
+  `device action=logs previous=true`, so a frozen, killed or crashed app still says what happened.
+- A device build carries every PC address and finds the PC on the LAN when none answers (server 0.10.2 answers a UDP
+  broadcast on the LAN port), so a new PC address needs no new install.
+- Device builds keep the engine code the game never calls (`Strip Engine Code` off and engine modules preserved for
+  that build only), so `call` reaches any engine setting.
+
+### Changed
+
+- The playtest cursor is a fingertip made of falling Matrix code with a marked contact pad about a sixth of the screen's
+  short side wide, the size of a real fingertip on a phone; a touch splashes glyphs out of the pad, and the cursor
+  holds its pressed pose during a `drag`. A theme `size` now counts the short side of the game screen as 900 points in
+  the Editor, in shots and on a phone alike (default 430, `hotspot` at the fingertip). A project's own cursor theme
+  asset keeps its values.
+- `build-start device=true` makes a Development Build unless `development=false`, and says how long the last build of
+  the same kind took. A successful device build opens the Matrix Device window with the QR.
+- `expect-visible` also fails when other UI lies over the object's center (`covered by <path>`).
+- `playtest device=true` waits up to 30 s for the phone to link (after an install or a restart). A tool that finds no
+  phone says an Android screen (an ad, a consent dialog) may cover the app.
+- A phone tool called with an argument it does not take is refused with the names it takes, instead of using defaults.
+- `device action=stats` drops the frames of a pause (an ad, an install, the home screen) instead of counting them.
+
+### Fixed
+
+- A phone tool no longer waits 60 s on an app that runs no frame: it answers at once with the reason (paused, out of
+  focus). A device build keeps the screen on while the app is in front, since Android freezes an app whose screen
+  went off and nothing reaches it then.
+- `device action=restart` kills the process instead of `Runtime.exit`, which could leave a half-dead process that the
+  reopened app landed in, linked but deaf.
+- Server 0.10.1: an Editor waiting on a phone call still delivers its heartbeat and other tool results (parallel hub
+  calls), so the server no longer reports a stalled Editor during a phone call.
+- `build-start` saves changed open scenes before building: a build step (Visual Scripting's AOT pre-build) asked to
+  save them in a dialog no agent can answer, and the build waited forever.
+
 ## [2.0.0] - 2026-11-25
 
 ### Added

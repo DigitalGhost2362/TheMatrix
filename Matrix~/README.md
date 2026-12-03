@@ -41,14 +41,14 @@ Each zip holds the published `feeder-mcp-server[.exe]` renamed to `matrix-server
 version. Change that version in `src/Feeder.Matrix/Feeder.Matrix.csproj`, in `src/Feeder.Matrix/Program.cs`
 and in `McpServerManager.ServerVersion` together, then run the script and put the printed hashes below.
 
-Shipped payload 0.9.1, `matrix-server` SHA-256:
+Shipped payload 0.10.2, `matrix-server` SHA-256:
 
 | rid | SHA-256 |
 | --- | --- |
-| win-x64 | `b14ecaa42628eeaf6055e63137971e5137104f4ad3252e7c25452ec2e789554a` |
-| osx-x64 | `843627c4d110ffb4ba70e47faa9ef64887d1b5a56e379ef9b71fffb1cf7647cb` |
-| osx-arm64 | `497baf4671596870a0479b0ed7ca82d4140cc3ba1fe4bac038a9ea3de01279a5` |
-| linux-x64 | `862caf18c47c4aa0c54abe87d278a14e970c619f77491dc2a9c9bb9490837c4c` |
+| win-x64 | `30e24a6909cda94f25d50d24df98abc1c25ae85d1d9992df9aa821f102196848` |
+| osx-x64 | `b096006eea558c78e2fc08d9b95110c9ef6e91e6596d14075c5d9554db4850d6` |
+| osx-arm64 | `0c91205d3c360240209c554c9ad22814165df3526feb8bc5a61d2df5a752a832` |
+| linux-x64 | `a7053c5f0f9221a3427afabb873831f9d9ca067200b3054126a885c7e6165315` |
 
 ## Run (matrix-only, mock backend)
 

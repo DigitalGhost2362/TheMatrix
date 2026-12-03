@@ -18,6 +18,8 @@ namespace Feeder.MCP.Editor.API.BuildRunner
         public string outputPath = string.Empty;
         public List<string> scenes = new();
         public bool development;
+        // a Matrix device build: MATRIX_DEVICE defined, linked back to this Editor's server over the LAN
+        public bool device;
         public bool cancelRequested;
         public long startedTicks;
         public long finishedTicks;
@@ -28,6 +30,8 @@ namespace Feeder.MCP.Editor.API.BuildRunner
         public long totalSizeBytes;
         public double durationSec;
         public List<string> messages = new();
+        // what build-start did on its own before building, such as saving a changed scene
+        public List<string> notes = new();
 
         public bool IsTerminal => state != BuildJobStore.Queued && state != BuildJobStore.Running;
     }
@@ -95,6 +99,7 @@ namespace Feeder.MCP.Editor.API.BuildRunner
                 outputPath = plan.OutputPath,
                 scenes = plan.Scenes.ToList(),
                 development = plan.Development,
+                device = plan.Device,
                 startedTicks = DateTime.UtcNow.Ticks,
             };
             Write(record);
@@ -138,6 +143,7 @@ namespace Feeder.MCP.Editor.API.BuildRunner
         public string OutputPath = string.Empty;
         public BuildTarget Target;
         public bool Development;
+        public bool Device;
     }
 
     public static class BuildRequest
@@ -281,6 +287,8 @@ namespace Feeder.MCP.Editor.API.BuildRunner
                 sb.Append($"\nsummary: result={record.result} errors={record.totalErrors} warnings={record.totalWarnings}");
             if (!string.IsNullOrEmpty(record.error))
                 sb.Append("\nerror: ").Append(record.error);
+            foreach (var note in record.notes)
+                sb.Append("\nnote: ").Append(note);
             foreach (var message in record.messages)
                 sb.Append("\n- ").Append(message);
             return sb.ToString();

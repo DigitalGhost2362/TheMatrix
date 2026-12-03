@@ -4,16 +4,6 @@ using UnityEngine.UIElements;
 
 namespace Feeder.MCP.Editor.Playtest
 {
-    // what the runner tells the cursor each frame; points and rects are 0..1 of the game screen, top-left origin
-    public sealed class PlaytestCursorState
-    {
-        public Vector2 Position = new Vector2(0.5f, 0.5f);
-        public int ClickFrame = -1;
-        public Rect? Target;
-        public string Caption = string.Empty;
-        public string Blocked = string.Empty;
-    }
-
     // maps the 0..1 game screen onto one Game view's overlay, in UI Toolkit points
     public readonly struct PlaytestViewMap
     {
@@ -58,10 +48,13 @@ namespace Feeder.MCP.Editor.Playtest
             if (image.uv != uv)
                 image.uv = uv;
             var tip = map.Point(state.Position);
-            image.style.width = theme.size;
-            image.style.height = theme.size;
-            image.style.left = tip.x - theme.size * theme.hotspot.x;
-            image.style.top = tip.y - theme.size * theme.hotspot.y;
+            var corner = map.Point(Vector2.zero);
+            var far = map.Point(Vector2.one);
+            var size = theme.DrawnSize(Mathf.Min(Mathf.Abs(far.x - corner.x), Mathf.Abs(far.y - corner.y)));
+            image.style.width = size;
+            image.style.height = size;
+            image.style.left = tip.x - size * theme.hotspot.x;
+            image.style.top = tip.y - size * theme.hotspot.y;
         }
     }
 
