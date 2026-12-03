@@ -20,10 +20,16 @@ namespace Feeder.MCP.Editor.Playtest
         public float fps = 30f;
         [Tooltip("Frame of the click sheet on which the click reaches the game.")]
         public int hitFrame = 3;
-        [Tooltip("Drawn size of one frame in Game view points (1080 = the screen height). The default fingertip pad is then about 85 points wide, a real fingertip on a phone.")]
-        public float size = 320f;
+        /// <summary>The short side of the game screen in theme points, in the Editor and on a phone alike.</summary>
+        public const float ShortSidePoints = 900f;
+
+        [Tooltip("Drawn size of one frame in points, the short side of the game screen being 900. The default fingertip pad then spans about a sixth of the short side, a real fingertip on a phone.")]
+        public float size = 430f;
         [Tooltip("Where the pointer tip sits inside a frame, 0..1 from the top-left corner.")]
         public Vector2 hotspot = new Vector2(0.390625f, 0.2890625f);
+        /// <summary>Drawn size of one frame, in the unit of a screen whose short side is <paramref name="shortSide"/>.</summary>
+        public float DrawnSize(float shortSide) => size * shortSide / ShortSidePoints;
+
         public float moveMinMs = 250f;
         public float moveMaxMs = 650f;
         [Tooltip("Extra move time per Game view point travelled.")]

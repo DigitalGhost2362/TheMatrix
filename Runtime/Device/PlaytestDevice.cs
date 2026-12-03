@@ -20,7 +20,6 @@ namespace Feeder.MCP.Device
         // a full shot is sent over Wi-Fi; its long edge is capped
         const int MaxShotEdge = 1600;
         // invented default: a Game view's short side is around 900 points
-        const float ShortSidePoints = 900f;
 
         static DeviceHost? _host;
         static PlaytestFlow? _flow;
@@ -212,7 +211,7 @@ namespace Feeder.MCP.Device
 
             // theme sizes are points; the short side of the screen counts ShortSidePoints, so the cursor covers the
             // same share of a phone as of a typical Game view
-            public float PointsPerScreenPixel() => ShortSidePoints / Mathf.Max(1, Mathf.Min(Screen.width, Screen.height));
+            public float PointsPerScreenPixel() => PlaytestCursorTheme.ShortSidePoints / Mathf.Max(1, Mathf.Min(Screen.width, Screen.height));
 
             public void Begin(PlaytestFile file) { }
             public void End() { }

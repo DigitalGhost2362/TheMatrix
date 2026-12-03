@@ -63,9 +63,11 @@ All notable changes to this package are documented here.
 
 ### Changed
 
-- The playtest cursor is a fingertip made of falling Matrix code whose contact pad is about the size of a real
-  fingertip; a touch splashes glyphs out of the pad, and the cursor holds its pressed pose during a `drag`. Theme defaults: `size` 320,
-  `hotspot` at the fingertip. A project's own cursor theme asset is unchanged.
+- The playtest cursor is a fingertip made of falling Matrix code with a marked contact pad about a sixth of the screen's
+  short side wide, the size of a real fingertip on a phone; a touch splashes glyphs out of the pad, and the cursor
+  holds its pressed pose during a `drag`. A theme `size` now counts the short side of the game screen as 900 points in
+  the Editor, in shots and on a phone alike (default 430, `hotspot` at the fingertip). A project's own cursor theme
+  asset keeps its values.
 - `build-start device=true` makes a Development Build unless `development=false`, and says how long the last build of
   the same kind took. A successful device build opens the Matrix Device window with the QR.
 - `expect-visible` also fails when other UI lies over the object's center (`covered by <path>`).

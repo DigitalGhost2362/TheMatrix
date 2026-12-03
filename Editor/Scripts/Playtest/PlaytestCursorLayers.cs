@@ -48,10 +48,13 @@ namespace Feeder.MCP.Editor.Playtest
             if (image.uv != uv)
                 image.uv = uv;
             var tip = map.Point(state.Position);
-            image.style.width = theme.size;
-            image.style.height = theme.size;
-            image.style.left = tip.x - theme.size * theme.hotspot.x;
-            image.style.top = tip.y - theme.size * theme.hotspot.y;
+            var corner = map.Point(Vector2.zero);
+            var far = map.Point(Vector2.one);
+            var size = theme.DrawnSize(Mathf.Min(Mathf.Abs(far.x - corner.x), Mathf.Abs(far.y - corner.y)));
+            image.style.width = size;
+            image.style.height = size;
+            image.style.left = tip.x - size * theme.hotspot.x;
+            image.style.top = tip.y - size * theme.hotspot.y;
         }
     }
 

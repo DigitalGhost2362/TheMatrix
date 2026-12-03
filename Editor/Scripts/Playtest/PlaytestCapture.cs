@@ -73,7 +73,7 @@ namespace Feeder.MCP.Editor.Playtest
                 cellX = frame % theme.columns * cellW;
                 cellY = texture.height - (frame / theme.columns + 1) * cellH;
             }
-            var size = Mathf.Max(8, Mathf.RoundToInt(theme.size * scale));
+            var size = Mathf.Max(8, Mathf.RoundToInt(theme.DrawnSize(Mathf.Min(width, height))));
             var left = Mathf.RoundToInt(cursor.Position.x * width - size * theme.hotspot.x);
             var top = Mathf.RoundToInt(cursor.Position.y * height - size * theme.hotspot.y);
             for (var dy = 0; dy < size; dy++)
