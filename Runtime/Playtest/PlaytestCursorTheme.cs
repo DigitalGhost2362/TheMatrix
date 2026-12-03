@@ -45,8 +45,8 @@ namespace Feeder.MCP.Editor.Playtest
             }
             var theme = CreateInstance<PlaytestCursorTheme>();
             theme.hideFlags = HideFlags.HideAndDontSave;
-            theme.idle = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>(DefaultFolder + "Construct_Idle.png");
-            theme.clickSheet = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>(DefaultFolder + "Construct_Click_sheet.png");
+            theme.idle = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>(DefaultFolder + "CodeRain_Idle.png");
+            theme.clickSheet = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>(DefaultFolder + "CodeRain_Click_sheet.png");
             return theme;
         }
 #endif
