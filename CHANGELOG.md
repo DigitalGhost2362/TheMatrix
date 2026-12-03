@@ -63,6 +63,9 @@ All notable changes to this package are documented here.
 
 ### Changed
 
+- The playtest cursor is a wireframe fingertip (domed tip, nail, two knuckles) whose contact pad is about the size of a
+  real fingertip, with a hex ripple on a touch; it holds its pressed pose during a `drag`. Theme defaults: `size` 320,
+  `hotspot` at the fingertip. A project's own cursor theme asset is unchanged.
 - `build-start device=true` makes a Development Build unless `development=false`, and says how long the last build of
   the same kind took. A successful device build opens the Matrix Device window with the QR.
 - `expect-visible` also fails when other UI lies over the object's center (`covered by <path>`).
