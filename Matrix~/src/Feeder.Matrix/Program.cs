@@ -72,7 +72,12 @@ try
     builder.Services.AddHostedService(services => services.GetRequiredService<ToolUsageLog>());
 
     builder.Services
-        .AddSignalR(options => options.MaximumReceiveMessageSize = matrixOptions.MaxRequestBodyBytes)
+        .AddSignalR(options =>
+        {
+            options.MaximumReceiveMessageSize = matrixOptions.MaxRequestBodyBytes;
+            // an editor waiting on a phone call must still deliver its heartbeat and tool results meanwhile
+            options.MaximumParallelInvocationsPerClient = 8;
+        })
         .AddMessagePackProtocol();
 
     builder.Services
