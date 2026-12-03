@@ -80,10 +80,12 @@ namespace Feeder.MCP.Editor.Device
             return path;
         }
 
-        // the engine modules of this build, kept whole for device action=call
-        static string[] EngineAssemblies(string folder) => Directory.Exists(folder)
-            ? Directory.GetFiles(folder, "UnityEngine*.dll").Select(Path.GetFileNameWithoutExtension).ToArray()!
-            : Array.Empty<string>();
+        // the engine modules of this build, kept whole for device action=call; the core module is in every build
+        static string[] EngineAssemblies(string folder) => (Directory.Exists(folder)
+                ? Directory.GetFiles(folder, "UnityEngine*.dll", SearchOption.AllDirectories).Select(Path.GetFileNameWithoutExtension).ToArray()!
+                : Array.Empty<string>())
+            .Append("UnityEngine.CoreModule")
+            .ToArray();
 
         // still part of the interface on older Unity versions
         public void OnBeforeRun(BuildReport report, UnityEditor.UnityLinker.UnityLinkerBuildPipelineData data) { }
